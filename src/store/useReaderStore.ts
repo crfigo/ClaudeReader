@@ -213,7 +213,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   googleAvailable: null,
   googleVoiceName: pickGoogleVoiceForLanguage("en").name,
   cartesiaAvailable: null,
-  cartesiaVoiceId: pickCartesiaVoiceForLanguage("en").id,
+  cartesiaVoiceId: pickCartesiaVoiceForLanguage("en").key,
 
   rate: 1,
   playbackState: "idle",
@@ -286,9 +286,9 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     }
 
     let cartesiaVoiceId = get().cartesiaVoiceId;
-    const currentCartesiaMatchesLang = CARTESIA_VOICE_OPTIONS.find((o) => o.id === cartesiaVoiceId)?.lang === language;
+    const currentCartesiaMatchesLang = CARTESIA_VOICE_OPTIONS.find((o) => o.key === cartesiaVoiceId)?.lang === language;
     if (!currentCartesiaMatchesLang) {
-      cartesiaVoiceId = pickCartesiaVoiceForLanguage(language).id;
+      cartesiaVoiceId = pickCartesiaVoiceForLanguage(language).key;
     }
 
     const sentenceTexts = flatSentences.map((s) => s.text);
@@ -321,7 +321,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       language: lang,
       voiceURI: picked ? picked.voice.voiceURI : get().voiceURI,
       googleVoiceName: pickGoogleVoiceForLanguage(lang).name,
-      cartesiaVoiceId: pickCartesiaVoiceForLanguage(lang).id,
+      cartesiaVoiceId: pickCartesiaVoiceForLanguage(lang).key,
     });
   },
 
@@ -364,7 +364,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
 
   setCartesiaVoiceId: (id) => {
     set({ cartesiaVoiceId: id });
-    const option = CARTESIA_VOICE_OPTIONS.find((o) => o.id === id);
+    const option = CARTESIA_VOICE_OPTIONS.find((o) => o.key === id);
     if (option) {
       getCartesiaEngine(set, get).setVoice(option);
       set({ language: option.lang });
@@ -420,7 +420,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       eng.play(startIndex);
     } else if (ttsProvider === "cartesia") {
       const eng = getCartesiaEngine(set, get);
-      const option = CARTESIA_VOICE_OPTIONS.find((o) => o.id === cartesiaVoiceId) ?? null;
+      const option = CARTESIA_VOICE_OPTIONS.find((o) => o.key === cartesiaVoiceId) ?? null;
       eng.setVoice(option);
       eng.setRate(rate);
       eng.play(startIndex);

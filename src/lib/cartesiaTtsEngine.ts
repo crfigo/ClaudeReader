@@ -1,31 +1,73 @@
 import type { EngineState, TTSEngine, TTSEngineCallbacks } from "./ttsEngine";
 
 export interface CartesiaVoiceOption {
+  /**
+   * Unique option key (`${id}:${languageCode}`). Some Cartesia voices are
+   * bilingual and appear twice in this list under the same `id` but a
+   * different `languageCode` (e.g. Daniel as both English and Spanish) — use
+   * `key`, not `id`, wherever an option needs to be looked up or cached,
+   * since `id` alone isn't unique across languages.
+   */
+  key: string;
   id: string; // Cartesia voice UUID
   languageCode: string; // e.g. "es-ES"
   label: string;
   lang: "es" | "en";
   gender: "Female" | "Male";
+  style: string; // Voice Library tagline, e.g. "Friendly Guide"
+}
+
+function voice(id: string, languageCode: string, rest: Omit<CartesiaVoiceOption, "key" | "id" | "languageCode">): CartesiaVoiceOption {
+  return { key: `${id}:${languageCode}`, id, languageCode, ...rest };
 }
 
 /**
- * Curated set of Cartesia Sonic voices covering English and Spanish, picked
- * from the Voice Library (https://play.cartesia.ai/voices) for a mix of
- * regions and genders. IDs are stable Cartesia voice UUIDs, verified against
- * the live Voice Library API (GET /voices/{id}).
+ * Curated set of Cartesia Sonic voices covering English and Spanish across a
+ * range of regional accents, picked from the Voice Library
+ * (https://play.cartesia.ai/voices). IDs, names, genders and taglines are
+ * stable Cartesia voice UUIDs/metadata, verified against the live Voice
+ * Library API (GET /voices?language=en|es and GET /voices/{id}).
  */
 export const CARTESIA_VOICE_OPTIONS: CartesiaVoiceOption[] = [
-  { id: "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4", languageCode: "en-US", label: "English (US) — Skylar", lang: "en", gender: "Female" },
-  { id: "47c38ca4-5f35-497b-b1a3-415245fb35e1", languageCode: "en-US", label: "English (US) — Daniel", lang: "en", gender: "Male" },
-  { id: "9626c31c-bec5-4cca-baa8-f8ba9e84c8bc", languageCode: "en-US", label: "English (US) — Jacqueline", lang: "en", gender: "Female" },
-  { id: "62ae83ad-4f6a-430b-af41-a9bede9286ca", languageCode: "en-GB", label: "English (UK) — Gemma", lang: "en", gender: "Female" },
-  { id: "ef191366-f52f-447a-a398-ed8c0f2943a1", languageCode: "en-GB", label: "English (UK) — Archie", lang: "en", gender: "Male" },
-  { id: "35b2cfc1-e6fb-4d69-a598-c1780612be4a", languageCode: "es-ES", label: "Spanish (Spain) — Darío", lang: "es", gender: "Male" },
-  { id: "ad38904c-0ce9-42b1-9159-5ad5352ef089", languageCode: "es-ES", label: "Spanish (Spain) — Celia", lang: "es", gender: "Female" },
-  { id: "cbb6fdf0-30dd-49f6-af7d-bbb1185c1fa5", languageCode: "es-ES", label: "Spanish (Spain) — Rafael", lang: "es", gender: "Male" },
-  { id: "de38f545-c574-44e8-9b54-a7d6fec1c6b1", languageCode: "es-ES", label: "Spanish (Spain) — Marta", lang: "es", gender: "Female" },
-  { id: "3597a26f-80ef-4bd5-8101-9699bc764917", languageCode: "es-MX", label: "Spanish (Mexico) — Ximena", lang: "es", gender: "Female" },
-  { id: "3c1c7da2-8f3f-4966-a76d-1f5e484865b5", languageCode: "es-PA", label: "Spanish (Panama) — Gonzalo", lang: "es", gender: "Male" },
+  // English
+  voice("db6b0ed5-d5d3-463d-ae85-518a07d3c2b4", "en-US", { label: "English (US) — Skylar", lang: "en", gender: "Female", style: "Friendly Guide" }),
+  voice("47c38ca4-5f35-497b-b1a3-415245fb35e1", "en-US", { label: "English (US) — Daniel", lang: "en", gender: "Male", style: "Modern Assistant" }),
+  voice("9626c31c-bec5-4cca-baa8-f8ba9e84c8bc", "en-US", { label: "English (US) — Jacqueline", lang: "en", gender: "Female", style: "Reassuring Agent" }),
+  voice("62ae83ad-4f6a-430b-af41-a9bede9286ca", "en-GB", { label: "English (UK) — Gemma", lang: "en", gender: "Female", style: "Decisive Agent" }),
+  voice("ef191366-f52f-447a-a398-ed8c0f2943a1", "en-GB", { label: "English (UK) — Archie", lang: "en", gender: "Male", style: "Approachable Mate" }),
+  voice("2a12b36c-7f9b-4c3a-9f7a-72731b15323a", "en-AU", { label: "English (Australia) — Ella", lang: "en", gender: "Female", style: "Caring Scout" }),
+  voice("12e85709-099c-480a-ba3e-875c41a9611a", "en-AU", { label: "English (Australia) — Arlo", lang: "en", gender: "Male", style: "Service Specialist" }),
+  voice("6c756032-11c3-4be8-a120-74f9673fb700", "en-CA", { label: "English (Canada) — Harlow", lang: "en", gender: "Female", style: "Warm Support" }),
+  voice("3945925b-9143-4b7d-9ab5-cc4878001106", "en-CA", { label: "English (Canada) — Max", lang: "en", gender: "Male", style: "Conversational Support" }),
+  voice("d79d2b77-9192-4e10-9407-5d43ca034803", "en-IE", { label: "English (Ireland) — Siobhan", lang: "en", gender: "Female", style: "Warm Welcomer" }),
+  voice("1ec736fa-db96-4eea-9299-235ce2cb7a0e", "en-IE", { label: "English (Ireland) — Conor", lang: "en", gender: "Male", style: "Decisive Agent" }),
+  voice("07bc462a-c644-49f1-baf7-82d5599131be", "en-IN", { label: "English (India) — Sindhu", lang: "en", gender: "Female", style: "Conversational Partner" }),
+  voice("4877b818-c7fe-4c89-b1cf-eadf8e23da72", "en-IN", { label: "English (India) — Rohan", lang: "en", gender: "Male", style: "Steady Communicator" }),
+  voice("33d406dd-ff6f-4be7-a7f5-8b1ba183b3e4", "en-ZA", { label: "English (South Africa) — Nandi", lang: "en", gender: "Female", style: "Poised Concierge" }),
+  voice("aa2cafe9-97ba-4052-ac3c-875000f95212", "en-ZA", { label: "English (South Africa) — Zander", lang: "en", gender: "Male", style: "Composed Advisor" }),
+  voice("24894159-1d4e-4b7c-80ca-4ae37dce9400", "en-NZ", { label: "English (New Zealand) — Tamsin", lang: "en", gender: "Female", style: "Engaging Narrator" }),
+  voice("db408a93-859c-4a0a-b6a2-220c074cc90d", "en-NZ", { label: "English (New Zealand) — Hana", lang: "en", gender: "Female", style: "Easygoing Support" }),
+  voice("efddb3d2-4464-45e0-9f8a-fcd5fd4fc54f", "en-SG", { label: "English (Singapore) — Nadia", lang: "en", gender: "Female", style: "Singaporean Female" }),
+  voice("2bc8e99c-bf1c-4977-93ff-151d7383921c", "en-SG", { label: "English (Singapore) — Darren", lang: "en", gender: "Male", style: "Methodical Advisor" }),
+
+  // Spanish
+  voice("35b2cfc1-e6fb-4d69-a598-c1780612be4a", "es-ES", { label: "Spanish (Spain) — Darío", lang: "es", gender: "Male", style: "Steady Operator" }),
+  voice("ad38904c-0ce9-42b1-9159-5ad5352ef089", "es-ES", { label: "Spanish (Spain) — Celia", lang: "es", gender: "Female", style: "Practical Analyst" }),
+  voice("cbb6fdf0-30dd-49f6-af7d-bbb1185c1fa5", "es-ES", { label: "Spanish (Spain) — Rafael", lang: "es", gender: "Male", style: "Poised Advisor" }),
+  voice("de38f545-c574-44e8-9b54-a7d6fec1c6b1", "es-ES", { label: "Spanish (Spain) — Marta", lang: "es", gender: "Female", style: "Friendly Guide" }),
+  voice("3597a26f-80ef-4bd5-8101-9699bc764917", "es-MX", { label: "Spanish (Mexico) — Ximena", lang: "es", gender: "Female", style: "Calm Navigator" }),
+  voice("2fc4f1ec-bfd0-46f1-8e6d-d4279eaaf838", "es-MX", { label: "Spanish (Mexico) — Mateo", lang: "es", gender: "Male", style: "Friendly Host" }),
+  voice("06cce9d4-865f-4ebc-ae1d-c72b0ab7f646", "es-AR", { label: "Spanish (Argentina) — Felipe", lang: "es", gender: "Male", style: "Service Narrator" }),
+  voice("c3692dc1-cf56-4d99-b0d8-5558e8172d84", "es-AR", { label: "Spanish (Argentina) — Micaela", lang: "es", gender: "Female", style: "Inviting Operator" }),
+  voice("7c1ecd2d-1c83-4d5d-a25c-b3820a274a2e", "es-CO", { label: "Spanish (Colombia) — Jerónimo", lang: "es", gender: "Male", style: "Empathetic Advisor" }),
+  voice("ae823354-f9be-4aef-8543-f569644136b4", "es-CO", { label: "Spanish (Colombia) — Mariana", lang: "es", gender: "Female", style: "Nurturing Guide" }),
+  voice("47c38ca4-5f35-497b-b1a3-415245fb35e1", "es-US", { label: "Spanish (US) — Daniel", lang: "es", gender: "Male", style: "Modern Assistant" }),
+  voice("9626c31c-bec5-4cca-baa8-f8ba9e84c8bc", "es-US", { label: "Spanish (US) — Jacqueline", lang: "es", gender: "Female", style: "Reassuring Agent" }),
+  voice("fcb78168-69b3-4e31-806f-8ac9d013c163", "es-DO", { label: "Spanish (Dominican Rep.) — Danilo", lang: "es", gender: "Male", style: "Frontline Resolver" }),
+  voice("9c667b0b-a7e6-4ccf-a19d-06b426b769b9", "es-DO", { label: "Spanish (Dominican Rep.) — Claribel", lang: "es", gender: "Female", style: "Resourceful Attendant" }),
+  voice("36a95f53-dd41-42fd-9223-15d44aa283bb", "es-CL", { label: "Spanish (Chile) — Ignacio", lang: "es", gender: "Male", style: "Service Line" }),
+  voice("f3bed8b9-936b-423e-984d-dbd22b551aaf", "es-CL", { label: "Spanish (Chile) — Javiera", lang: "es", gender: "Female", style: "Clinic Guide" }),
+  voice("3c1c7da2-8f3f-4966-a76d-1f5e484865b5", "es-PA", { label: "Spanish (Panama) — Gonzalo", lang: "es", gender: "Male", style: "Responsive Attendant" }),
 ];
 
 /**
@@ -70,7 +112,7 @@ export class CartesiaTTSEngine implements TTSEngine {
   }
 
   setVoice(voice: CartesiaVoiceOption | null) {
-    const changed = voice?.id !== this.voice?.id;
+    const changed = voice?.key !== this.voice?.key;
     this.voice = voice;
     if (changed) this.clearCache();
     if (changed && (this.state === "playing" || this.state === "loading")) {
@@ -233,7 +275,7 @@ export class CartesiaTTSEngine implements TTSEngine {
 
   private async getAudioForSentence(text: string): Promise<string> {
     const voice = this.voice!;
-    const cacheKey = `${voice.id}::${text}`;
+    const cacheKey = `${voice.key}::${text}`;
     const cached = this.audioCache.get(cacheKey);
     if (cached) return cached;
 
@@ -273,7 +315,7 @@ export class CartesiaTTSEngine implements TTSEngine {
     const voice = this.voice;
     if (!text || !voice) return;
 
-    const cacheKey = `${voice.id}::${text}`;
+    const cacheKey = `${voice.key}::${text}`;
     if (this.audioCache.has(cacheKey) || this.prefetchedKeys.has(cacheKey)) return;
     this.prefetchedKeys.add(cacheKey);
 

@@ -104,7 +104,7 @@ export default function VoiceSettings() {
   };
 
   const previewCartesiaVoice = async () => {
-    const option = CARTESIA_VOICE_OPTIONS.find((o) => o.id === cartesiaVoiceId);
+    const option = CARTESIA_VOICE_OPTIONS.find((o) => o.key === cartesiaVoiceId);
     if (!option) return;
 
     setPreviewing(true);
@@ -268,8 +268,8 @@ export default function VoiceSettings() {
               className="min-w-0 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
             >
               {filteredCartesiaVoices.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.label} ({o.gender})
+                <option key={o.key} value={o.key}>
+                  {o.label} ({o.gender}) — {o.style}
                 </option>
               ))}
             </select>
