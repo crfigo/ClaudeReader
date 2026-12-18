@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { SPEEDS, useReaderStore } from "@/store/useReaderStore";
 import { GOOGLE_VOICE_OPTIONS } from "@/lib/googleTtsEngine";
+import { CARTESIA_VOICE_OPTIONS } from "@/lib/cartesiaTtsEngine";
 import { isWakeLockSupported } from "@/lib/wakeLock";
 
 const SAMPLE_TEXT = {
@@ -21,6 +22,8 @@ export default function VoiceSettings() {
   const ttsProvider = useReaderStore((s) => s.ttsProvider);
   const googleAvailable = useReaderStore((s) => s.googleAvailable);
   const googleVoiceName = useReaderStore((s) => s.googleVoiceName);
+  const cartesiaAvailable = useReaderStore((s) => s.cartesiaAvailable);
+  const cartesiaVoiceId = useReaderStore((s) => s.cartesiaVoiceId);
   const keepScreenAwake = useReaderStore((s) => s.keepScreenAwake);
 
   const setLanguage = useReaderStore((s) => s.setLanguage);
@@ -28,6 +31,7 @@ export default function VoiceSettings() {
   const setVoiceURI = useReaderStore((s) => s.setVoiceURI);
   const setProvider = useReaderStore((s) => s.setProvider);
   const setGoogleVoiceName = useReaderStore((s) => s.setGoogleVoiceName);
+  const setCartesiaVoiceId = useReaderStore((s) => s.setCartesiaVoiceId);
   const setRate = useReaderStore((s) => s.setRate);
   const setFontSize = useReaderStore((s) => s.setFontSize);
   const setError = useReaderStore((s) => s.setError);
@@ -44,6 +48,11 @@ export default function VoiceSettings() {
 
   const filteredGoogleVoices = useMemo(
     () => GOOGLE_VOICE_OPTIONS.filter((o) => o.lang === language),
+    [language]
+  );
+
+  const filteredCartesiaVoices = useMemo(
+    () => CARTESIA_VOICE_OPTIONS.filter((o) => o.lang === language),
     [language]
   );
 
@@ -94,8 +103,42 @@ export default function VoiceSettings() {
     }
   };
 
+  const previewCartesiaVoice = async () => {
+    const option = CARTESIA_VOICE_OPTIONS.find((o) => o.id === cartesiaVoiceId);
+    if (!option) return;
+
+    setPreviewing(true);
+    try {
+      const res = await fetch("/api/tts/cartesia", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: SAMPLE_TEXT[language],
+          voiceId: option.id,
+          languageCode: option.languageCode,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Couldn't preview this voice.");
+        return;
+      }
+      const blob = await res.blob();
+      const audio = new Audio(URL.createObjectURL(blob));
+      audio.playbackRate = rate;
+      audio.onended = () => setPreviewing(false);
+      audio.onerror = () => setPreviewing(false);
+      await audio.play();
+    } catch {
+      setError("Couldn't preview this voice. Check your connection and try again.");
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
   const handlePreview = () => {
     if (ttsProvider === "google") previewGoogleVoice();
+    else if (ttsProvider === "cartesia") previewCartesiaVoice();
     else previewBrowserVoice();
   };
 
@@ -135,11 +178,30 @@ export default function VoiceSettings() {
           >
             Google Cloud TTS
           </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={ttsProvider === "cartesia"}
+            onClick={() => setProvider("cartesia")}
+            className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 ${
+              ttsProvider === "cartesia"
+                ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-300"
+                : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            Cartesia
+          </button>
         </div>
         {ttsProvider === "google" && googleAvailable === false && (
           <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
             Google Cloud TTS isn&apos;t configured on this server. Set the{" "}
             <code className="font-mono">GOOGLE_TTS_API_KEY</code> environment variable to enable it.
+          </p>
+        )}
+        {ttsProvider === "cartesia" && cartesiaAvailable === false && (
+          <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">
+            Cartesia TTS isn&apos;t configured on this server. Set the{" "}
+            <code className="font-mono">CARTESIA_API_KEY</code> environment variable to enable it.
           </p>
         )}
       </div>
@@ -198,6 +260,19 @@ export default function VoiceSettings() {
                 </option>
               ))}
             </select>
+          ) : ttsProvider === "cartesia" ? (
+            <select
+              id="voice-select"
+              value={cartesiaVoiceId ?? ""}
+              onChange={(e) => setCartesiaVoiceId(e.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
+            >
+              {filteredCartesiaVoices.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label} ({o.gender})
+                </option>
+              ))}
+            </select>
           ) : (
             <select
               id="voice-select"
@@ -218,7 +293,11 @@ export default function VoiceSettings() {
             onClick={handlePreview}
             disabled={
               previewing ||
-              (ttsProvider === "browser" ? !voiceURI : !googleVoiceName || googleAvailable === false)
+              (ttsProvider === "browser"
+                ? !voiceURI
+                : ttsProvider === "google"
+                  ? !googleVoiceName || googleAvailable === false
+                  : !cartesiaVoiceId || cartesiaAvailable === false)
             }
             className="shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
           >

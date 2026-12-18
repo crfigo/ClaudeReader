@@ -14,13 +14,14 @@ import {
   type VoiceOption,
 } from "@/lib/ttsEngine";
 import { GoogleTTSEngine, GOOGLE_VOICE_OPTIONS, type GoogleVoiceOption } from "@/lib/googleTtsEngine";
+import { CartesiaTTSEngine, CARTESIA_VOICE_OPTIONS, type CartesiaVoiceOption } from "@/lib/cartesiaTtsEngine";
 import { removeNoiseText } from "@/lib/textCleanup";
 
 export const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
 export type Speed = (typeof SPEEDS)[number];
 
 export type SourceKind = "paste" | "url" | "pdf" | "txt" | "docx" | null;
-export type TTSProvider = "browser" | "google";
+export type TTSProvider = "browser" | "google" | "cartesia";
 
 interface ReaderState {
   // Text + segmentation
@@ -45,6 +46,8 @@ interface ReaderState {
   ttsProvider: TTSProvider;
   googleAvailable: boolean | null; // null = not checked yet
   googleVoiceName: string | null;
+  cartesiaAvailable: boolean | null; // null = not checked yet
+  cartesiaVoiceId: string | null;
 
   // Playback
   rate: Speed;
@@ -71,6 +74,7 @@ interface ReaderState {
   setVoiceURI: (uri: string) => void;
   setProvider: (provider: TTSProvider) => void;
   setGoogleVoiceName: (name: string) => void;
+  setCartesiaVoiceId: (id: string) => void;
   setRate: (rate: Speed) => void;
   setFontSize: (size: number) => void;
   toggleDarkMode: () => void;
@@ -91,6 +95,7 @@ interface ReaderState {
 
 let speechEngine: SpeechTTSEngine | null = null;
 let googleEngine: GoogleTTSEngine | null = null;
+let cartesiaEngine: CartesiaTTSEngine | null = null;
 
 function getSpeechEngine(set: (partial: Partial<ReaderState>) => void, get: () => ReaderState): SpeechTTSEngine {
   if (speechEngine) return speechEngine;
@@ -142,8 +147,34 @@ function getGoogleEngine(set: (partial: Partial<ReaderState>) => void, get: () =
   return googleEngine;
 }
 
+function getCartesiaEngine(set: (partial: Partial<ReaderState>) => void, get: () => ReaderState): CartesiaTTSEngine {
+  if (cartesiaEngine) return cartesiaEngine;
+
+  cartesiaEngine = new CartesiaTTSEngine({
+    onStateChange: (state) => {
+      if (get().ttsProvider === "cartesia") set({ playbackState: state });
+    },
+    onSentenceStart: (index) => {
+      if (get().ttsProvider !== "cartesia") return;
+      const flat = get().flatSentences;
+      const sentence = flat[index];
+      set({
+        currentSentenceIndex: index,
+        currentParagraphIndex: sentence ? sentence.paragraphIndex : get().currentParagraphIndex,
+        highlightedWord: null,
+      });
+    },
+    onError: (message) => set({ error: message, isProcessing: false }),
+  });
+
+  return cartesiaEngine;
+}
+
 function getActiveEngine(set: (partial: Partial<ReaderState>) => void, get: () => ReaderState) {
-  return get().ttsProvider === "google" ? getGoogleEngine(set, get) : getSpeechEngine(set, get);
+  const provider = get().ttsProvider;
+  if (provider === "google") return getGoogleEngine(set, get);
+  if (provider === "cartesia") return getCartesiaEngine(set, get);
+  return getSpeechEngine(set, get);
 }
 
 function pickVoiceForLanguage(options: VoiceOption[], lang: "es" | "en"): VoiceOption | null {
@@ -156,6 +187,10 @@ function pickVoiceForLanguage(options: VoiceOption[], lang: "es" | "en"): VoiceO
 
 function pickGoogleVoiceForLanguage(lang: "es" | "en"): GoogleVoiceOption {
   return GOOGLE_VOICE_OPTIONS.find((o) => o.lang === lang) ?? GOOGLE_VOICE_OPTIONS[0];
+}
+
+function pickCartesiaVoiceForLanguage(lang: "es" | "en"): CartesiaVoiceOption {
+  return CARTESIA_VOICE_OPTIONS.find((o) => o.lang === lang) ?? CARTESIA_VOICE_OPTIONS[0];
 }
 
 export const useReaderStore = create<ReaderState>((set, get) => ({
@@ -177,6 +212,8 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   ttsProvider: "browser",
   googleAvailable: null,
   googleVoiceName: pickGoogleVoiceForLanguage("en").name,
+  cartesiaAvailable: null,
+  cartesiaVoiceId: pickCartesiaVoiceForLanguage("en").id,
 
   rate: 1,
   playbackState: "idle",
@@ -209,6 +246,14 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     } catch {
       set({ googleAvailable: false });
     }
+
+    try {
+      const res = await fetch("/api/tts/cartesia");
+      const data = await res.json();
+      set({ cartesiaAvailable: Boolean(data.configured) });
+    } catch {
+      set({ cartesiaAvailable: false });
+    }
   },
 
   setAutoCleanText: (enabled) => set({ autoCleanText: enabled }),
@@ -217,6 +262,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   setText: (rawInput, sourceKind, sourceLabel = null) => {
     getSpeechEngine(set, get).stop();
     getGoogleEngine(set, get).stop();
+    getCartesiaEngine(set, get).stop();
 
     const text = get().autoCleanText ? removeNoiseText(rawInput) : rawInput;
     const paragraphs = segmentText(text);
@@ -239,9 +285,16 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       googleVoiceName = pickGoogleVoiceForLanguage(language).name;
     }
 
+    let cartesiaVoiceId = get().cartesiaVoiceId;
+    const currentCartesiaMatchesLang = CARTESIA_VOICE_OPTIONS.find((o) => o.id === cartesiaVoiceId)?.lang === language;
+    if (!currentCartesiaMatchesLang) {
+      cartesiaVoiceId = pickCartesiaVoiceForLanguage(language).id;
+    }
+
     const sentenceTexts = flatSentences.map((s) => s.text);
     getSpeechEngine(set, get).loadQueue(sentenceTexts);
     getGoogleEngine(set, get).loadQueue(sentenceTexts);
+    getCartesiaEngine(set, get).loadQueue(sentenceTexts);
 
     set({
       rawText: text,
@@ -252,6 +305,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       language,
       voiceURI,
       googleVoiceName,
+      cartesiaVoiceId,
       currentSentenceIndex: -1,
       currentParagraphIndex: -1,
       highlightedWord: null,
@@ -267,6 +321,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       language: lang,
       voiceURI: picked ? picked.voice.voiceURI : get().voiceURI,
       googleVoiceName: pickGoogleVoiceForLanguage(lang).name,
+      cartesiaVoiceId: pickCartesiaVoiceForLanguage(lang).id,
     });
   },
 
@@ -287,6 +342,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
 
     getSpeechEngine(set, get).stop();
     getGoogleEngine(set, get).stop();
+    getCartesiaEngine(set, get).stop();
 
     const { currentSentenceIndex } = get();
     set({ ttsProvider: provider, playbackState: "idle" });
@@ -306,10 +362,20 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     }
   },
 
+  setCartesiaVoiceId: (id) => {
+    set({ cartesiaVoiceId: id });
+    const option = CARTESIA_VOICE_OPTIONS.find((o) => o.id === id);
+    if (option) {
+      getCartesiaEngine(set, get).setVoice(option);
+      set({ language: option.lang });
+    }
+  },
+
   setRate: (rate) => {
     set({ rate });
     getSpeechEngine(set, get).setRate(rate);
     getGoogleEngine(set, get).setRate(rate);
+    getCartesiaEngine(set, get).setRate(rate);
   },
 
   setFontSize: (size) => set({ fontSize: Math.min(28, Math.max(14, size)) }),
@@ -319,13 +385,28 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   setError: (error) => set({ error }),
 
   play: () => {
-    const { flatSentences, voiceOptions, voiceURI, googleVoiceName, rate, currentSentenceIndex, ttsProvider, googleAvailable } = get();
+    const {
+      flatSentences,
+      voiceOptions,
+      voiceURI,
+      googleVoiceName,
+      cartesiaVoiceId,
+      rate,
+      currentSentenceIndex,
+      ttsProvider,
+      googleAvailable,
+      cartesiaAvailable,
+    } = get();
     if (flatSentences.length === 0) {
       set({ error: "There's no text to narrate yet. Add some text first." });
       return;
     }
     if (ttsProvider === "google" && !googleAvailable) {
-      set({ error: "Google Cloud TTS isn't configured on this server. Switch to the browser voice, or set GOOGLE_TTS_API_KEY." });
+      set({ error: "Google Cloud TTS isn't configured on this server. Switch to another voice, or set GOOGLE_TTS_API_KEY." });
+      return;
+    }
+    if (ttsProvider === "cartesia" && !cartesiaAvailable) {
+      set({ error: "Cartesia TTS isn't configured on this server. Switch to another voice, or set CARTESIA_API_KEY." });
       return;
     }
 
@@ -334,6 +415,12 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     if (ttsProvider === "google") {
       const eng = getGoogleEngine(set, get);
       const option = GOOGLE_VOICE_OPTIONS.find((o) => o.name === googleVoiceName) ?? null;
+      eng.setVoice(option);
+      eng.setRate(rate);
+      eng.play(startIndex);
+    } else if (ttsProvider === "cartesia") {
+      const eng = getCartesiaEngine(set, get);
+      const option = CARTESIA_VOICE_OPTIONS.find((o) => o.id === cartesiaVoiceId) ?? null;
       eng.setVoice(option);
       eng.setRate(rate);
       eng.play(startIndex);

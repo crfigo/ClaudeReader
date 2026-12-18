@@ -15,6 +15,8 @@ seek bar).
   with automatic language detection and a voice preview button.
 - **Optional Google Cloud TTS engine**: switch to higher-quality Neural2
   voices (English & Spanish) when a `GOOGLE_TTS_API_KEY` is configured.
+- **Optional Cartesia engine**: switch to Cartesia's Sonic voices (English &
+  Spanish) when a `CARTESIA_API_KEY` is configured.
 - **Playback controls**: play, pause, resume, stop, previous/next sentence,
   previous/next paragraph, a seek bar, and speed control (0.75x–2x).
 - **Synchronized reading**: the active sentence (and word, where supported)
@@ -70,6 +72,25 @@ engine" option in Voice & playback settings:
 The API key is only ever read server-side (in `src/app/api/tts/google/route.ts`)
 and is never sent to the browser.
 
+### Optional: enable Cartesia TTS
+
+To offer Cartesia's Sonic voices as an alternate "Narration engine" option:
+
+1. Create an API key at [play.cartesia.ai/keys](https://play.cartesia.ai/keys).
+2. Copy `.env.local.example` to `.env.local` (if you haven't already) and set:
+   ```
+   CARTESIA_API_KEY=your-api-key-here
+   ```
+3. Restart the dev server. The "Cartesia" engine option becomes selectable
+   once `/api/tts/cartesia` reports the key is configured.
+
+This uses Cartesia's non-streaming `/tts/bytes` endpoint (full sentence audio
+per request, same request/response shape as the Google engine) via
+`src/app/api/tts/cartesia/route.ts`, so the API key stays server-side and
+never reaches the browser. A lower-latency streaming engine (Cartesia's
+WebSocket API, played back with the Web Audio API) is a possible follow-up —
+see "V2 ideas" below.
+
 ## Project structure
 
 ```
@@ -79,6 +100,7 @@ src/
       extract-url/route.ts   # Fetches a URL and extracts readable article text
       parse-file/route.ts    # Parses uploaded PDF/DOCX/TXT into plain text
       tts/google/route.ts    # Server-side Google Cloud TTS synthesis proxy
+      tts/cartesia/route.ts  # Server-side Cartesia TTS synthesis proxy
     layout.tsx
     page.tsx
   components/
@@ -93,6 +115,7 @@ src/
     textSegmentation.ts        # Paragraph/sentence segmentation + language detection
     ttsEngine.ts                # SpeechSynthesis wrapper (TTSEngine interface)
     googleTtsEngine.ts           # Google Cloud TTS engine (implements TTSEngine)
+    cartesiaTtsEngine.ts          # Cartesia TTS engine (implements TTSEngine)
   store/
     useReaderStore.ts           # Zustand store: text, voices, playback state, provider
 ```
@@ -112,8 +135,9 @@ whole document at once), which:
 ## Adding another cloud TTS provider
 
 `src/lib/ttsEngine.ts` exports a `TTSEngine` interface, implemented by
-`SpeechTTSEngine` (browser) and `src/lib/googleTtsEngine.ts`'s `GoogleTTSEngine`
-(Google Cloud). To add another provider (Azure Speech, ElevenLabs, etc.):
+`SpeechTTSEngine` (browser), `src/lib/googleTtsEngine.ts`'s `GoogleTTSEngine`
+(Google Cloud), and `src/lib/cartesiaTtsEngine.ts`'s `CartesiaTTSEngine`
+(Cartesia). To add another provider (Azure Speech, ElevenLabs, etc.):
 
 1. Implement `TTSEngine` with calls to your provider's audio API, generating
    audio server-side via a new API route and keeping API keys server-only.
@@ -130,8 +154,8 @@ Router, API routes (as serverless functions), and Turbopack builds.
 1. Push this repo to GitHub/GitLab/Bitbucket and create a new Netlify site
    from it (or use `netlify deploy` from the Netlify CLI for a manual deploy).
 2. In **Site settings > Environment variables**, add `GOOGLE_TTS_API_KEY`
-   with your API key (only needed if you want the Google Cloud TTS engine
-   enabled in production). Never commit `.env.local`.
+   and/or `CARTESIA_API_KEY` with your API key(s) (only needed for the cloud
+   TTS engines you want enabled in production). Never commit `.env.local`.
 3. Trigger a deploy. Netlify auto-detects the build command (`next build`)
    from `netlify.toml`.
 
@@ -153,4 +177,6 @@ and the browser-based narration engine needs no server resources at all.
   `speechSynthesis` itself on screen lock, which no web API can override. If
   uninterrupted screen-off listening matters, prefer the Google TTS engine.
 - V2 ideas: downloadable audio export, saved session history, word-level sync
-  on engines that support it, summarization for long documents.
+  on engines that support it, summarization for long documents, a low-latency
+  Cartesia streaming engine (WebSocket API + Web Audio API playback) as a
+  faster alternative to the current `/tts/bytes`-based Cartesia engine.
