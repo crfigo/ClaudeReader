@@ -63,9 +63,11 @@ interface ReaderState {
   fontSize: number;
   darkMode: boolean;
   keepScreenAwake: boolean;
+  authEnabled: boolean | null; // null = not checked yet
 
   // Actions
   initVoices: () => Promise<void>;
+  logout: () => Promise<void>;
   setText: (text: string, sourceKind: SourceKind, sourceLabel?: string | null) => void;
   setAutoCleanText: (enabled: boolean) => void;
   setKeepScreenAwake: (enabled: boolean) => void;
@@ -227,6 +229,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   fontSize: 18,
   darkMode: false,
   keepScreenAwake: false,
+  authEnabled: null,
 
   initVoices: async () => {
     const voices = await loadVoices();
@@ -253,6 +256,23 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       set({ cartesiaAvailable: Boolean(data.configured) });
     } catch {
       set({ cartesiaAvailable: false });
+    }
+
+    try {
+      const res = await fetch("/api/auth/login");
+      const data = await res.json();
+      set({ authEnabled: Boolean(data.configured) });
+    } catch {
+      set({ authEnabled: false });
+    }
+  },
+
+  logout: async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      // Hard navigation so the Proxy re-evaluates the (now-cleared) session cookie.
+      window.location.href = "/login";
     }
   },
 

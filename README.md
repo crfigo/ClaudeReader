@@ -24,6 +24,8 @@ seek bar).
   narration there — even mid-playback.
 - **Accessible**: keyboard navigable, ARIA labels, high contrast, large touch
   targets, dark mode.
+- **Optional login gate**: require a shared username/password before the app
+  is reachable at all, when `APP_USERNAME`/`APP_PASSWORD` are configured.
 - **Background playback support**: Media Session API integration shows
   lock-screen transport controls and helps keep narration going with the
   screen off or the app backgrounded (most reliable on the Google Cloud TTS
@@ -91,6 +93,28 @@ never reaches the browser. A lower-latency streaming engine (Cartesia's
 WebSocket API, played back with the Web Audio API) is a possible follow-up —
 see "V2 ideas" below.
 
+### Optional: require a login
+
+To gate the whole app behind a single shared username and password:
+
+1. Copy `.env.local.example` to `.env.local` (if you haven't already) and set:
+   ```
+   APP_USERNAME=your-username
+   APP_PASSWORD=a-strong-password
+   ```
+2. Restart the dev server. Visiting any page now redirects to `/login` until
+   you sign in; a "log out" button appears in the header once signed in.
+
+Without these two variables set, the app stays open to anyone who can reach
+it (same optional-by-default pattern as the TTS engines above). This is a
+single shared credential, not per-user accounts — enough to keep a public
+deployment from being open to the world, not a substitute for real
+multi-user auth. See `src/proxy.ts` and `src/lib/auth.ts` for the
+implementation: a signed, stateless session cookie (HMAC-SHA256, keyed by
+`APP_PASSWORD`), checked on every request in `src/proxy.ts` (Next.js 16's
+renamed Middleware — see its file header for why `proxy.ts` and not
+`middleware.ts`).
+
 ## Project structure
 
 ```
@@ -101,6 +125,9 @@ src/
       parse-file/route.ts    # Parses uploaded PDF/DOCX/TXT into plain text
       tts/google/route.ts    # Server-side Google Cloud TTS synthesis proxy
       tts/cartesia/route.ts  # Server-side Cartesia TTS synthesis proxy
+      auth/login/route.ts    # Validates username/password, sets the session cookie
+      auth/logout/route.ts   # Clears the session cookie
+    login/page.tsx          # Login form (shown when the login gate is enabled)
     layout.tsx
     page.tsx
   components/
@@ -116,8 +143,10 @@ src/
     ttsEngine.ts                # SpeechSynthesis wrapper (TTSEngine interface)
     googleTtsEngine.ts           # Google Cloud TTS engine (implements TTSEngine)
     cartesiaTtsEngine.ts          # Cartesia TTS engine (implements TTSEngine)
+    auth.ts                       # Session token signing/verification (login gate)
   store/
     useReaderStore.ts           # Zustand store: text, voices, playback state, provider
+  proxy.ts                      # Next.js 16's renamed Middleware; enforces the login gate
 ```
 
 ## How narration sync works
@@ -155,7 +184,9 @@ Router, API routes (as serverless functions), and Turbopack builds.
    from it (or use `netlify deploy` from the Netlify CLI for a manual deploy).
 2. In **Site settings > Environment variables**, add `GOOGLE_TTS_API_KEY`
    and/or `CARTESIA_API_KEY` with your API key(s) (only needed for the cloud
-   TTS engines you want enabled in production). Never commit `.env.local`.
+   TTS engines you want enabled in production), and/or `APP_USERNAME` /
+   `APP_PASSWORD` if you want the login gate enabled in production. Never
+   commit `.env.local`.
 3. Trigger a deploy. Netlify auto-detects the build command (`next build`)
    from `netlify.toml`.
 
