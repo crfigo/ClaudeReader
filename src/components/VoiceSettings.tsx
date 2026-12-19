@@ -256,7 +256,7 @@ export default function VoiceSettings() {
             >
               {filteredGoogleVoices.map((o) => (
                 <option key={o.name} value={o.name}>
-                  {o.label} ({o.gender})
+                  {o.label} ({o.gender}){o.style ? ` — ${o.style}` : ""}
                 </option>
               ))}
             </select>

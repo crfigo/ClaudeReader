@@ -6,17 +6,51 @@ export interface GoogleVoiceOption {
   label: string;
   lang: "es" | "en";
   gender: "Female" | "Male";
+  /** One-word character descriptor, where Google publishes one (Chirp 3 HD voices share their descriptors with the Gemini API's voice list, since both use the same underlying voice model). Neural2 voices have no such descriptor from Google. */
+  style?: string;
+}
+
+const CHIRP_LOCALE_LABELS: Record<string, string> = {
+  "en-US": "English (US)",
+  "en-GB": "English (UK)",
+  "es-ES": "Spanish (Spain)",
+  "es-US": "Spanish (US)",
+};
+
+/** Chirp 3: HD voice descriptors, as published for the same voice model in the Gemini API docs (https://aistudio.google.com/docs/speech-generation#prebuilt-voices). */
+function chirpVoice(locale: keyof typeof CHIRP_LOCALE_LABELS, name: string, gender: "Female" | "Male", style: string): GoogleVoiceOption {
+  return {
+    name: `${locale}-Chirp3-HD-${name}`,
+    languageCode: locale,
+    label: `${CHIRP_LOCALE_LABELS[locale]} — ${name} (Chirp 3 HD)`,
+    lang: locale.startsWith("es") ? "es" : "en",
+    gender,
+    style,
+  };
+}
+
+/** Studio voices: Google's tier explicitly intended for "Media: Narration" (broadcast/news reading), e.g. the official en-US-Studio-O demo reads The Great Gatsby. Only a couple of voices exist per locale, named by letter rather than a persona name. */
+function studioVoice(locale: keyof typeof CHIRP_LOCALE_LABELS, letter: string, gender: "Female" | "Male"): GoogleVoiceOption {
+  return {
+    name: `${locale}-Studio-${letter}`,
+    languageCode: locale,
+    label: `${CHIRP_LOCALE_LABELS[locale]} — Studio ${letter}`,
+    lang: locale.startsWith("es") ? "es" : "en",
+    gender,
+    style: "Narration",
+  };
 }
 
 /**
  * Curated set of high-quality Google Cloud Text-to-Speech voices covering
- * English and Spanish: the established Neural2 voices, plus newer Chirp 3:
- * HD voices (https://cloud.google.com/text-to-speech/docs/chirp3-hd) —
- * Google's latest generative TTS generation, picked for realism and
- * emotional resonance. Both families share the same `text:synthesize`
- * request shape (`voice: {languageCode, name}`, MP3 output), so no engine
- * changes were needed to add Chirp — only these voice entries. Voice names
- * follow Google's stable naming scheme so these remain valid as long as the
+ * English and Spanish: the established Neural2 voices, newer Chirp 3: HD
+ * voices (https://cloud.google.com/text-to-speech/docs/chirp3-hd) — Google's
+ * latest generative TTS generation, picked for realism and emotional
+ * resonance — and Studio voices, the tier Google explicitly built for
+ * narration. All three share the same `text:synthesize` request shape
+ * (`voice: {languageCode, name}`, MP3 output), so no engine changes were
+ * needed to add them — only these voice entries. Voice names follow
+ * Google's stable naming scheme so these remain valid as long as the
  * corresponding API key has access to the relevant voice tier.
  */
 export const GOOGLE_VOICE_OPTIONS: GoogleVoiceOption[] = [
@@ -33,15 +67,37 @@ export const GOOGLE_VOICE_OPTIONS: GoogleVoiceOption[] = [
   { name: "es-US-Neural2-B", languageCode: "es-US", label: "Spanish (US) — Neural2 B", lang: "es", gender: "Male" },
   { name: "es-US-Neural2-C", languageCode: "es-US", label: "Spanish (US) — Neural2 C", lang: "es", gender: "Female" },
 
-  // Chirp 3: HD
-  { name: "en-US-Chirp3-HD-Charon", languageCode: "en-US", label: "English (US) — Charon (Chirp 3 HD)", lang: "en", gender: "Male" },
-  { name: "en-US-Chirp3-HD-Kore", languageCode: "en-US", label: "English (US) — Kore (Chirp 3 HD)", lang: "en", gender: "Female" },
-  { name: "en-GB-Chirp3-HD-Fenrir", languageCode: "en-GB", label: "English (UK) — Fenrir (Chirp 3 HD)", lang: "en", gender: "Male" },
-  { name: "en-GB-Chirp3-HD-Aoede", languageCode: "en-GB", label: "English (UK) — Aoede (Chirp 3 HD)", lang: "en", gender: "Female" },
-  { name: "es-ES-Chirp3-HD-Puck", languageCode: "es-ES", label: "Spanish (Spain) — Puck (Chirp 3 HD)", lang: "es", gender: "Male" },
-  { name: "es-ES-Chirp3-HD-Despina", languageCode: "es-ES", label: "Spanish (Spain) — Despina (Chirp 3 HD)", lang: "es", gender: "Female" },
-  { name: "es-US-Chirp3-HD-Orus", languageCode: "es-US", label: "Spanish (US) — Orus (Chirp 3 HD)", lang: "es", gender: "Male" },
-  { name: "es-US-Chirp3-HD-Leda", languageCode: "es-US", label: "Spanish (US) — Leda (Chirp 3 HD)", lang: "es", gender: "Female" },
+  // Studio — Google's narration/broadcast-focused tier
+  studioVoice("en-US", "O", "Female"),
+  studioVoice("en-US", "Q", "Male"),
+  studioVoice("en-GB", "C", "Female"),
+  studioVoice("en-GB", "B", "Male"),
+  studioVoice("es-ES", "C", "Female"),
+  studioVoice("es-ES", "F", "Male"),
+  studioVoice("es-US", "B", "Male"),
+
+  // Chirp 3: HD — originally added voices
+  chirpVoice("en-US", "Charon", "Male", "Informative"),
+  chirpVoice("en-US", "Kore", "Female", "Firm"),
+  chirpVoice("en-GB", "Fenrir", "Male", "Excitable"),
+  chirpVoice("en-GB", "Aoede", "Female", "Breezy"),
+  chirpVoice("es-ES", "Puck", "Male", "Upbeat"),
+  chirpVoice("es-ES", "Despina", "Female", "Smooth"),
+  chirpVoice("es-US", "Orus", "Male", "Firm"),
+  chirpVoice("es-US", "Leda", "Female", "Youthful"),
+
+  // Chirp 3: HD — narration-oriented voices (Informative/Clear/Even/Mature/
+  // Knowledgeable/Warm descriptors), added across all 4 locales
+  ...(["en-US", "en-GB", "es-ES", "es-US"] as const).flatMap((locale) => [
+    chirpVoice(locale, "Rasalgethi", "Male", "Informative"),
+    chirpVoice(locale, "Iapetus", "Male", "Clear"),
+    chirpVoice(locale, "Erinome", "Female", "Clear"),
+    chirpVoice(locale, "Schedar", "Male", "Even"),
+    chirpVoice(locale, "Gacrux", "Female", "Mature"),
+    chirpVoice(locale, "Sadaltager", "Male", "Knowledgeable"),
+    chirpVoice(locale, "Sulafat", "Female", "Warm"),
+    ...(locale === "en-US" ? [] : [chirpVoice(locale, "Charon", "Male", "Informative")]),
+  ]),
 ];
 
 /**
