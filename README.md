@@ -13,8 +13,9 @@ seek bar).
 - **Editable extracted text** before narration begins.
 - **English & Spanish voices** via the browser's built-in speech synthesis,
   with automatic language detection and a voice preview button.
-- **Optional Google Cloud TTS engine**: switch to higher-quality Neural2
-  voices (English & Spanish) when a `GOOGLE_TTS_API_KEY` is configured.
+- **Optional Google Cloud TTS engine**: switch to higher-quality Neural2 or
+  newer Chirp 3: HD generative voices (English & Spanish) when a
+  `GOOGLE_TTS_API_KEY` is configured.
 - **Optional Cartesia engine**: switch to Cartesia's Sonic voices (English &
   Spanish) when a `CARTESIA_API_KEY` is configured.
 - **Playback controls**: play, pause, resume, stop, previous/next sentence,
@@ -58,8 +59,8 @@ and Edge on Windows/macOS typically ship several English and Spanish voices.
 
 ### Optional: enable Google Cloud TTS
 
-To offer the higher-quality Google Neural2 voices as an alternate "Narration
-engine" option in Voice & playback settings:
+To offer the higher-quality Google Neural2 and Chirp 3: HD voices as an
+alternate "Narration engine" option in Voice & playback settings:
 
 1. In Google Cloud Console, enable the **Cloud Text-to-Speech API** and create
    an API key.

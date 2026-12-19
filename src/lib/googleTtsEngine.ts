@@ -10,11 +10,17 @@ export interface GoogleVoiceOption {
 
 /**
  * Curated set of high-quality Google Cloud Text-to-Speech voices covering
- * English and Spanish. Voice names follow Google's stable naming scheme
- * (https://cloud.google.com/text-to-speech/docs/voices) so these remain
- * valid as long as the corresponding API key has access to Neural2 voices.
+ * English and Spanish: the established Neural2 voices, plus newer Chirp 3:
+ * HD voices (https://cloud.google.com/text-to-speech/docs/chirp3-hd) —
+ * Google's latest generative TTS generation, picked for realism and
+ * emotional resonance. Both families share the same `text:synthesize`
+ * request shape (`voice: {languageCode, name}`, MP3 output), so no engine
+ * changes were needed to add Chirp — only these voice entries. Voice names
+ * follow Google's stable naming scheme so these remain valid as long as the
+ * corresponding API key has access to the relevant voice tier.
  */
 export const GOOGLE_VOICE_OPTIONS: GoogleVoiceOption[] = [
+  // Neural2
   { name: "en-US-Neural2-F", languageCode: "en-US", label: "English (US) — Neural2 F", lang: "en", gender: "Female" },
   { name: "en-US-Neural2-D", languageCode: "en-US", label: "English (US) — Neural2 D", lang: "en", gender: "Male" },
   { name: "en-US-Neural2-C", languageCode: "en-US", label: "English (US) — Neural2 C", lang: "en", gender: "Female" },
@@ -26,6 +32,16 @@ export const GOOGLE_VOICE_OPTIONS: GoogleVoiceOption[] = [
   { name: "es-US-Neural2-A", languageCode: "es-US", label: "Spanish (US) — Neural2 A", lang: "es", gender: "Female" },
   { name: "es-US-Neural2-B", languageCode: "es-US", label: "Spanish (US) — Neural2 B", lang: "es", gender: "Male" },
   { name: "es-US-Neural2-C", languageCode: "es-US", label: "Spanish (US) — Neural2 C", lang: "es", gender: "Female" },
+
+  // Chirp 3: HD
+  { name: "en-US-Chirp3-HD-Charon", languageCode: "en-US", label: "English (US) — Charon (Chirp 3 HD)", lang: "en", gender: "Male" },
+  { name: "en-US-Chirp3-HD-Kore", languageCode: "en-US", label: "English (US) — Kore (Chirp 3 HD)", lang: "en", gender: "Female" },
+  { name: "en-GB-Chirp3-HD-Fenrir", languageCode: "en-GB", label: "English (UK) — Fenrir (Chirp 3 HD)", lang: "en", gender: "Male" },
+  { name: "en-GB-Chirp3-HD-Aoede", languageCode: "en-GB", label: "English (UK) — Aoede (Chirp 3 HD)", lang: "en", gender: "Female" },
+  { name: "es-ES-Chirp3-HD-Puck", languageCode: "es-ES", label: "Spanish (Spain) — Puck (Chirp 3 HD)", lang: "es", gender: "Male" },
+  { name: "es-ES-Chirp3-HD-Despina", languageCode: "es-ES", label: "Spanish (Spain) — Despina (Chirp 3 HD)", lang: "es", gender: "Female" },
+  { name: "es-US-Chirp3-HD-Orus", languageCode: "es-US", label: "Spanish (US) — Orus (Chirp 3 HD)", lang: "es", gender: "Male" },
+  { name: "es-US-Chirp3-HD-Leda", languageCode: "es-US", label: "Spanish (US) — Leda (Chirp 3 HD)", lang: "es", gender: "Female" },
 ];
 
 /**
